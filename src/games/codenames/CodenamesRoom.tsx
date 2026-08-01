@@ -3,7 +3,7 @@ import { Board } from "./components/Board";
 import { ClueBar } from "./components/ClueBar";
 import { GameChrome } from "./components/GameChrome";
 import { generateRoomCode } from "./engine/generateBoard";
-import type { Role, SessionMode } from "./engine/types";
+import type { Role, SessionMode, VariationId } from "./engine/types";
 import { teamLabel, useCodenamesGame } from "./hooks/useCodenamesGame";
 
 interface CodenamesRoomProps {
@@ -11,15 +11,23 @@ interface CodenamesRoomProps {
   role: Role;
   mode: SessionMode;
   round: number;
+  variation: VariationId;
 }
 
-export function CodenamesRoom({ code, role, mode, round }: CodenamesRoomProps) {
+export function CodenamesRoom({
+  code,
+  role,
+  mode,
+  round,
+  variation,
+}: CodenamesRoomProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { state, scores, onGiveClue, onReveal, onEndTurn } = useCodenamesGame(
     code,
     mode,
-    round
+    round,
+    variation
   );
 
   const isDisplay = role === "display";
@@ -35,6 +43,7 @@ export function CodenamesRoom({ code, role, mode, round }: CodenamesRoomProps) {
     params.set("mode", mode);
     params.set("role", role);
     params.set("round", String(nextRound));
+    params.set("variant", variation);
     setSearchParams(params, { replace: true });
   };
 
@@ -48,9 +57,10 @@ export function CodenamesRoom({ code, role, mode, round }: CodenamesRoomProps) {
         onNewGame={startNewGame}
         onNewRoom={() => {
           const next = generateRoomCode();
-          navigate(`/codenames/${next}?mode=${mode}&role=display&round=1`, {
-            replace: true,
-          });
+          navigate(
+            `/codenames/${next}?mode=${mode}&role=display&round=1&variant=${variation}`,
+            { replace: true }
+          );
         }}
       />
 
@@ -84,6 +94,7 @@ export function CodenamesRoom({ code, role, mode, round }: CodenamesRoomProps) {
                 const params = new URLSearchParams();
                 params.set("mode", mode);
                 params.set("round", String(round));
+                params.set("variant", variation);
                 setSearchParams(params);
               }}
             >

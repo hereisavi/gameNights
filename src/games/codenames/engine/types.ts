@@ -3,6 +3,7 @@ export type CardType = Team | "bystander" | "assassin";
 
 export type Role = "display" | "spymaster";
 export type SessionMode = "local" | "remote";
+export type VariationId = "classic" | "duet" | "pictures";
 
 export interface Card {
   id: number;
@@ -21,6 +22,7 @@ export type GamePhase = "clue" | "guess" | "play" | "ended";
 export interface GameState {
   code: string;
   mode: SessionMode;
+  variation: VariationId;
   /** Increments each new game in the same room — part of the board seed. */
   round: number;
   cards: Card[];

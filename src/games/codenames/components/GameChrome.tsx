@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+import { teamLabel, variationLabel } from "../hooks/useCodenamesGame";
 import type { GameState } from "../engine/types";
-import { teamLabel } from "../hooks/useCodenamesGame";
 
 interface GameChromeProps {
   state: GameState;
@@ -34,7 +34,7 @@ export function GameChrome({
   };
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const base = `${origin}/codenames/${state.code}?mode=${state.mode}&round=${state.round}`;
+  const base = `${origin}/codenames/${state.code}?mode=${state.mode}&round=${state.round}&variant=${state.variation}`;
   const roomUrl = `${base}&role=display`;
   const spyUrl = `${base}&role=spymaster`;
 
@@ -77,6 +77,9 @@ export function GameChrome({
             </span>
             <span className="border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
               {isLocal ? "Same floor" : "Apart"}
+            </span>
+            <span className="border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              {variationLabel(state.variation)}
             </span>
             {state.round > 1 && (
               <span className="text-[11px] text-muted-foreground">

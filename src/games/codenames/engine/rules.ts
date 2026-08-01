@@ -151,7 +151,8 @@ export function remainingFor(state: GameState, team: Team): number {
 export function newGameFromCode(
   code: string,
   mode: GameState["mode"],
-  round = 1
+  round = 1,
+  variation: GameState["variation"] = "classic"
 ): GameState {
-  return generateBoard(code, mode, round);
+  return generateBoard(code, mode, round, variation);
 }

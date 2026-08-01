@@ -1,5 +1,5 @@
 import { WORDS_EN } from "../data/words-en";
-import type { Card, CardType, GameState, SessionMode, Team } from "./types";
+import type { Card, CardType, GameState, SessionMode, Team, VariationId } from "./types";
 
 /** Mulberry32 — deterministic PRNG from a numeric seed. */
 function mulberry32(seed: number) {
@@ -50,12 +50,13 @@ export function normalizeRoomCode(raw: string): string {
 export function generateBoard(
   code: string,
   mode: SessionMode = "local",
-  round = 1
+  round = 1,
+  variation: VariationId = "classic"
 ): GameState {
   const room = normalizeRoomCode(code);
   const safeRound = Math.max(1, Math.floor(round) || 1);
   // Room code stays stable for the group; round changes the word layout.
-  const seed = hashCode(`${room}:${safeRound}`);
+  const seed = hashCode(`${room}:${safeRound}:${variation}`);
   const rand = mulberry32(seed);
 
   const words = shuffle(WORDS_EN, rand).slice(0, 25);
@@ -80,6 +81,7 @@ export function generateBoard(
   return {
     code: room,
     mode,
+    variation,
     round: safeRound,
     cards,
     startingTeam,
