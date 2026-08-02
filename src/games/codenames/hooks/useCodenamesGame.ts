@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import { generateBoard } from "../engine/generateBoard";
 import {
   endTurn,
@@ -16,173 +16,96 @@ import type {
   VariationId,
 } from "../engine/types";
 import { isCoopVariation } from "../engine/types";
+import { useRoomSync } from "@/lib/useRoomSync";
 
-function syncKey(
-  code: string,
+const GAME = "codenames" as const;
+
+function boardOpts(variation: VariationId, storyChapter: number) {
+  return {
+    storyChapter: storyChapter || undefined,
+    memoryFade: isCoopVariation(variation),
+  };
+}
+
+/** True when the URL asks for a board the server row does not yet have. */
+function urlWantsFreshBoard(
+  existing: GameState,
   round: number,
   variation: VariationId,
-  chapter: number
-) {
-  return `gameden-cn:${code}:${round}:${variation}:${chapter || 0}`;
+  storyChapter: number
+): boolean {
+  if (existing.variation !== variation) return true;
+  if ((existing.storyChapter || 0) !== (storyChapter || 0)) return true;
+  if (round > existing.round) return true;
+  return false;
 }
 
-function readSynced(key: string): GameState | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    return JSON.parse(raw) as GameState;
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Codenames room sync — thin game layer over the shared rooms backend.
+ */
 export function useCodenamesGame(
   code: string,
   mode: SessionMode,
   round: number,
   variation: VariationId = "classic",
   storyChapter = 0,
-  /** Only the room display publishes authoritative state. */
+  /** Only the room display creates / advances the board. */
   isAuthority = true
 ) {
-  const boardKey = code.trim().toUpperCase();
-  const key = syncKey(boardKey, round, variation, storyChapter);
-  const skipNextWrite = useRef(false);
+  const roomCode = code.trim().toUpperCase();
 
-  const [state, setState] = useState<GameState>(() => {
-    const synced = readSynced(key);
-    if (
-      synced &&
-      synced.code === boardKey &&
-      synced.round === round &&
-      synced.variation === variation
-    ) {
-      return synced;
-    }
-    return generateBoard(boardKey, mode, round, variation, {
-      storyChapter: storyChapter || undefined,
-    });
+  const { state, ready, syncError, apply } = useRoomSync<GameState>({
+    game: GAME,
+    code: roomCode,
+    isHost: isAuthority,
+    createState: () =>
+      generateBoard(
+        roomCode,
+        mode,
+        round,
+        variation,
+        boardOpts(variation, storyChapter)
+      ),
+    shouldReplace: (existing) =>
+      urlWantsFreshBoard(existing, round, variation, storyChapter),
   });
 
-  useEffect(() => {
-    const synced = readSynced(key);
-    if (
-      synced &&
-      synced.code === boardKey &&
-      synced.round === round &&
-      synced.variation === variation
-    ) {
-      skipNextWrite.current = true;
-      setState(synced);
-      return;
-    }
-    setState(
-      generateBoard(boardKey, mode, round, variation, {
-        storyChapter: storyChapter || undefined,
-        memoryFade: isCoopVariation(variation),
-      })
-    );
-  }, [boardKey, mode, round, variation, storyChapter, key]);
+  const onGiveClue = useCallback(
+    (clue: Clue) => {
+      if (!isAuthority) return;
+      void apply((s) => giveClue(s, clue));
+    },
+    [apply, isAuthority]
+  );
 
-  // Persist + broadcast so seat phones / tabs stay aligned (same browser profile).
-  useEffect(() => {
-    if (!isAuthority) return;
-    if (skipNextWrite.current) {
-      skipNextWrite.current = false;
-      return;
-    }
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch {
-      /* ignore quota */
-    }
-    try {
-      const bc = new BroadcastChannel(key);
-      bc.postMessage(state);
-      bc.close();
-    } catch {
-      /* ignore */
-    }
-  }, [state, key, isAuthority]);
-
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== key || !e.newValue) return;
-      try {
-        skipNextWrite.current = true;
-        setState(JSON.parse(e.newValue) as GameState);
-      } catch {
-        /* ignore */
-      }
-    };
-    window.addEventListener("storage", onStorage);
-
-    let bc: BroadcastChannel | null = null;
-    try {
-      bc = new BroadcastChannel(key);
-      bc.onmessage = (ev) => {
-        if (!ev.data) return;
-        skipNextWrite.current = true;
-        setState(ev.data as GameState);
-      };
-    } catch {
-      /* ignore */
-    }
-
-    // Non-authority seats poll storage in case BroadcastChannel is unavailable
-    let poll: number | undefined;
-    if (!isAuthority) {
-      poll = window.setInterval(() => {
-        const synced = readSynced(key);
-        if (!synced) return;
-        setState((prev) => {
-          if (
-            synced.turnIndex === prev.turnIndex &&
-            synced.phase === prev.phase &&
-            synced.timerTokens === prev.timerTokens &&
-            synced.clueSeat === prev.clueSeat &&
-            synced.guessesRemaining === prev.guessesRemaining &&
-            JSON.stringify(synced.cards) === JSON.stringify(prev.cards)
-          ) {
-            return prev;
-          }
-          skipNextWrite.current = true;
-          return synced;
-        });
-      }, 800);
-    }
-
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      bc?.close();
-      if (poll) window.clearInterval(poll);
-    };
-  }, [key, isAuthority]);
-
-  const onGiveClue = useCallback((clue: Clue) => {
-    setState((s) => giveClue(s, clue));
-  }, []);
-
-  const onReveal = useCallback((cardId: number) => {
-    setState((s) => revealCard(s, cardId).state);
-  }, []);
+  const onReveal = useCallback(
+    (cardId: number) => {
+      if (!isAuthority) return;
+      void apply((s) => revealCard(s, cardId).state);
+    },
+    [apply, isAuthority]
+  );
 
   const onEndTurn = useCallback(() => {
-    setState((s) => endTurn(s));
-  }, []);
+    if (!isAuthority) return;
+    void apply((s) => endTurn(s));
+  }, [apply, isAuthority]);
 
   const onToggleMemory = useCallback(() => {
-    setState((s) => toggleMemoryFade(s));
-  }, []);
+    if (!isAuthority) return;
+    void apply((s) => toggleMemoryFade(s));
+  }, [apply, isAuthority]);
 
   const scores = {
-    red: remainingFor(state, "red"),
-    blue: remainingFor(state, "blue"),
-    agents: remainingAgents(state),
+    red: state ? remainingFor(state, "red") : 0,
+    blue: state ? remainingFor(state, "blue") : 0,
+    agents: state ? remainingAgents(state) : 0,
   };
 
   return {
     state,
+    ready,
+    syncError,
     scores,
     onGiveClue,
     onReveal,

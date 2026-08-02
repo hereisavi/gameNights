@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Board } from "./components/Board";
 import { ClueBar } from "./components/ClueBar";
@@ -41,6 +41,8 @@ export function CodenamesRoom({
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     state,
+    ready,
+    syncError,
     scores,
     onGiveClue,
     onReveal,
@@ -61,15 +63,59 @@ export function CodenamesRoom({
   const isDual = isDualKeyVariation(variation);
   const isSounding = isSoundingVariation(variation);
   const mySeat = seatFromRole(role);
-  const isActiveSurveyor =
-    isSounding && mySeat !== null && mySeat === state.clueSeat;
   const [peekSurvey, setPeekSurvey] = useState(false);
 
   useEffect(() => {
+    if (!state) return;
     if (state.phase === "guess" || state.phase === "ended") {
       setPeekSurvey(false);
     }
-  }, [state.phase]);
+  }, [state]);
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen bg-background px-6 py-16 text-foreground antialiased">
+        <p className="text-[15px] text-muted-foreground">Connecting to room…</p>
+      </div>
+    );
+  }
+
+  if (syncError && !state) {
+    return (
+      <div className="min-h-screen bg-background px-6 py-16 text-foreground antialiased">
+        <p className="text-[15px] text-primary">{syncError}</p>
+        <p className="mt-3 max-w-md text-[13px] text-muted-foreground">
+          Confirm the shared <code className="text-foreground">rooms</code> table
+          (primary key <code className="text-foreground">code, game</code>),
+          Realtime, and anon RLS. See{" "}
+          <code className="text-foreground">supabase/rooms.sql</code>.
+        </p>
+      </div>
+    );
+  }
+
+  if (!state) {
+    return (
+      <div className="min-h-screen bg-background px-6 py-16 text-foreground antialiased">
+        <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+          Joining
+        </p>
+        <h1 className="font-display text-3xl text-foreground">
+          Waiting for the host screen
+        </h1>
+        <p className="mt-3 max-w-md text-[15px] text-muted-foreground">
+          Open this room on the shared board first — this phone will connect
+          automatically.
+        </p>
+        {syncError && (
+          <p className="mt-4 text-[13px] text-primary">{syncError}</p>
+        )}
+      </div>
+    );
+  }
+
+  const isActiveSurveyor =
+    isSounding && mySeat !== null && mySeat === state.clueSeat;
 
   const canGuess =
     isDisplay &&
@@ -89,19 +135,19 @@ export function CodenamesRoom({
     !isLocal &&
     (isCoop ? state.phase === "clue" : state.phase === "clue");
 
-  const wordById = useMemo(() => {
+  const wordById = (() => {
     const m = new Map<number, string>();
     for (const c of state.cards) m.set(c.id, c.word);
     return m;
-  }, [state.cards]);
+  })();
 
-  const constellationMap = useMemo(() => {
+  const constellationMap = (() => {
     const m = new Map<number, number>();
     state.clueLog.forEach((entry, i) => {
       for (const id of entry.contactedIds) m.set(id, i);
     });
     return m;
-  }, [state.clueLog]);
+  })();
 
   const surveyIdsForView =
     isSounding && state.phase !== "ended"
@@ -111,7 +157,7 @@ export function CodenamesRoom({
       : [];
 
   const startNewGame = () => {
-    const nextRound = round + 1;
+    const nextRound = Math.max(round, state.round) + 1;
     const params = new URLSearchParams(searchParams);
     params.set("mode", mode);
     params.set("role", role);
@@ -139,6 +185,11 @@ export function CodenamesRoom({
 
   return (
     <div className="min-h-screen bg-background text-foreground antialiased">
+      {syncError && (
+        <p className="border-b border-border bg-card px-4 py-2 text-center text-[12px] text-primary">
+          {syncError}
+        </p>
+      )}
       <GameChrome
         state={state}
         scores={scores}

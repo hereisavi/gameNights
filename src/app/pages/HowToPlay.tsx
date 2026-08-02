@@ -111,6 +111,10 @@ export default function HowToPlayPage() {
             — everyone joins from their own place. Turns and clues live on each
             device; no shared screen required.
           </p>
+          <p>
+            Both modes sync over the room code (Supabase), so phones on different
+            networks stay on the same board — not only the same Wi‑Fi or browser.
+          </p>
         </RuleBlock>
 
         <RuleBlock id="codenames" title="Codenames">
