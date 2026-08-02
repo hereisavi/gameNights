@@ -3,9 +3,14 @@ import type { FoilState } from "../engine/types";
 
 const GAME = "foil" as const;
 
+const MISSING_BACKEND =
+  "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.";
+
 export async function fetchFoilRoom(
   code: string
 ): Promise<FoilState | null> {
+  if (!supabase) return null;
+
   const { data, error } = await supabase
     .from("rooms")
     .select("state")
@@ -24,6 +29,8 @@ export async function fetchFoilRoom(
 export async function upsertFoilRoom(
   state: FoilState
 ): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: MISSING_BACKEND };
+
   const { error } = await supabase.from("rooms").upsert(
     {
       code: state.code.trim().toUpperCase(),
@@ -46,6 +53,8 @@ export function subscribeFoilRoom(
   code: string,
   onState: (state: FoilState) => void
 ): () => void {
+  if (!supabase) return () => {};
+
   const normalized = code.trim().toUpperCase();
   const channel = supabase
     .channel(`foil:${normalized}`)
@@ -65,6 +74,6 @@ export function subscribeFoilRoom(
     .subscribe();
 
   return () => {
-    void supabase.removeChannel(channel);
+    void supabase?.removeChannel(channel);
   };
 }
