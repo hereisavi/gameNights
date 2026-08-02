@@ -11,38 +11,14 @@ import {
 } from "../engine/rules";
 import type { FoilState, Player } from "../engine/types";
 import type { TableMode } from "@/games/session";
-
-function syncKey(code: string) {
-  return `gameden-foil:${code.trim().toUpperCase()}`;
-}
+import {
+  fetchFoilRoom,
+  subscribeFoilRoom,
+  upsertFoilRoom,
+} from "../sync/rooms";
 
 function seatKey(code: string) {
   return `gameden-foil-seat:${code.trim().toUpperCase()}`;
-}
-
-function readSynced(key: string): FoilState | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    return JSON.parse(raw) as FoilState;
-  } catch {
-    return null;
-  }
-}
-
-function publish(key: string, state: FoilState) {
-  try {
-    localStorage.setItem(key, JSON.stringify(state));
-  } catch {
-    /* ignore */
-  }
-  try {
-    const bc = new BroadcastChannel(key);
-    bc.postMessage(state);
-    bc.close();
-  } catch {
-    /* ignore */
-  }
 }
 
 export function readStoredSeat(code: string): string | null {
@@ -62,149 +38,164 @@ export function writeStoredSeat(code: string, playerId: string) {
 }
 
 /**
- * Any device may apply an action (join, foil, vote). We always merge against
- * the latest localStorage snapshot to reduce lost updates.
+ * Foil room sync via Supabase — any device can join with the room code
+ * and stay in sync through Realtime postgres_changes.
  */
 export function useFoilGame(
   code: string,
   categoryId: CategoryId | null,
   targetRounds: number,
   mode: TableMode,
-  /** Display creates the lobby if none exists yet. */
   isDisplay: boolean
 ) {
-  const key = syncKey(code);
-  const applyingRemote = useRef(false);
+  const roomCode = code.trim().toUpperCase();
+  const [state, setState] = useState<FoilState | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const ignoreNextRemote = useRef(false);
+  const stateRef = useRef<FoilState | null>(null);
+  stateRef.current = state;
 
-  const [state, setState] = useState<FoilState | null>(() => {
-    const synced = readSynced(key);
-    if (synced && synced.code === code.trim().toUpperCase()) return synced;
-    if (isDisplay && categoryId) {
-      return createLobby(code, categoryId, targetRounds, mode);
-    }
-    return null;
-  });
-
+  // Bootstrap: host creates room; phones wait for it
   useEffect(() => {
-    const synced = readSynced(key);
-    if (synced && synced.code === code.trim().toUpperCase()) {
-      applyingRemote.current = true;
-      setState(synced);
-      return;
-    }
-    if (isDisplay && categoryId) {
-      setState(createLobby(code, categoryId, targetRounds, mode));
-    }
-  }, [code, categoryId, targetRounds, mode, key, isDisplay]);
+    let cancelled = false;
 
-  useEffect(() => {
-    if (!state || applyingRemote.current) {
-      applyingRemote.current = false;
-      return;
-    }
-    publish(key, state);
-  }, [state, key]);
+    async function boot() {
+      setReady(false);
+      setSyncError(null);
 
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== key || !e.newValue) return;
-      try {
-        applyingRemote.current = true;
-        setState(JSON.parse(e.newValue) as FoilState);
-      } catch {
-        /* ignore */
+      const existing = await fetchFoilRoom(roomCode);
+      if (cancelled) return;
+
+      if (existing) {
+        setState(existing);
+        setReady(true);
+        return;
       }
-    };
-    window.addEventListener("storage", onStorage);
 
-    let bc: BroadcastChannel | null = null;
-    try {
-      bc = new BroadcastChannel(key);
-      bc.onmessage = (ev) => {
-        if (!ev.data) return;
-        applyingRemote.current = true;
-        setState(ev.data as FoilState);
-      };
-    } catch {
-      /* ignore */
+      if (isDisplay && categoryId) {
+        const lobby = createLobby(roomCode, categoryId, targetRounds, mode);
+        const result = await upsertFoilRoom(lobby);
+        if (cancelled) return;
+        if (!result.ok) {
+          setSyncError(
+            result.error ??
+              "Could not create room in Supabase. Check the table + RLS."
+          );
+          setReady(true);
+          return;
+        }
+        ignoreNextRemote.current = true;
+        setState(lobby);
+        setReady(true);
+        return;
+      }
+
+      // Player: keep polling until host opens the board
+      setReady(true);
     }
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
+  }, [roomCode, categoryId, targetRounds, mode, isDisplay]);
+
+  // Realtime + light poll while waiting for host
+  useEffect(() => {
+    const unsub = subscribeFoilRoom(roomCode, (next) => {
+      if (ignoreNextRemote.current) {
+        ignoreNextRemote.current = false;
+        return;
+      }
+      setState(next);
+    });
 
     const poll = window.setInterval(() => {
-      const synced = readSynced(key);
-      if (!synced) return;
-      setState((prev) => {
-        if (prev && JSON.stringify(synced) === JSON.stringify(prev)) return prev;
-        applyingRemote.current = true;
-        return synced;
-      });
-    }, 600);
+      void (async () => {
+        if (stateRef.current) return;
+        const row = await fetchFoilRoom(roomCode);
+        if (row) setState(row);
+      })();
+    }, 1500);
 
     return () => {
-      window.removeEventListener("storage", onStorage);
-      bc?.close();
+      unsub();
       window.clearInterval(poll);
     };
-  }, [key]);
+  }, [roomCode]);
 
   const apply = useCallback(
-    (fn: (s: FoilState) => FoilState) => {
-      setState((prev) => {
-        const base = readSynced(key) ?? prev;
-        if (!base) return prev;
-        const next = fn(base);
-        publish(key, next);
-        applyingRemote.current = true; // we already published
-        return next;
-      });
+    async (fn: (s: FoilState) => FoilState): Promise<FoilState | null> => {
+      const latest = (await fetchFoilRoom(roomCode)) ?? stateRef.current;
+      if (!latest) return null;
+      const next = fn(latest);
+      ignoreNextRemote.current = true;
+      setState(next);
+      const ok = await upsertFoilRoom(next);
+      if (!ok.ok) {
+        setSyncError(ok.error ?? "Failed to sync room. Try again.");
+        // Re-fetch truth
+        const again = await fetchFoilRoom(roomCode);
+        if (again) setState(again);
+        return null;
+      }
+      return next;
     },
-    [key]
+    [roomCode]
   );
 
   const onAddPlayer = useCallback(
-    (name: string): Player | null => {
-      const base = readSynced(key) ?? state;
-      if (!base) return null;
-      const { state: next, player } = addPlayer(base, name);
+    async (name: string): Promise<Player | null> => {
+      const latest = (await fetchFoilRoom(roomCode)) ?? stateRef.current;
+      if (!latest) return null;
+      const { state: next, player } = addPlayer(latest, name);
       if (!player) return null;
-      publish(key, next);
-      applyingRemote.current = true;
+      ignoreNextRemote.current = true;
       setState(next);
+      const ok = await upsertFoilRoom(next);
+      if (!ok.ok) {
+        setSyncError(ok.error ?? "Could not join room.");
+        return null;
+      }
       return player;
     },
-    [key, state]
+    [roomCode]
   );
 
   const onRemovePlayer = useCallback(
     (id: string) => {
-      apply((s) => removePlayer(s, id));
+      void apply((s) => removePlayer(s, id));
     },
     [apply]
   );
 
   const onStart = useCallback(() => {
-    apply((s) => startGame(s));
+    void apply((s) => startGame(s));
   }, [apply]);
 
   const onSubmitFoil = useCallback(
     (playerId: string, text: string) => {
-      apply((s) => submitFoil(s, playerId, text));
+      void apply((s) => submitFoil(s, playerId, text));
     },
     [apply]
   );
 
   const onSubmitVote = useCallback(
     (playerId: string, optionId: string) => {
-      apply((s) => submitVote(s, playerId, optionId));
+      void apply((s) => submitVote(s, playerId, optionId));
     },
     [apply]
   );
 
   const onNextRound = useCallback(() => {
-    apply((s) => advanceAfterReveal(s));
+    void apply((s) => advanceAfterReveal(s));
   }, [apply]);
 
   return {
     state,
+    ready,
+    syncError,
     onAddPlayer,
     onRemovePlayer,
     onStart,

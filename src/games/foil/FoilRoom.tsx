@@ -37,6 +37,8 @@ export function FoilRoom({
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     state,
+    ready,
+    syncError,
     onAddPlayer,
     onStart,
     onSubmitFoil,
@@ -81,9 +83,9 @@ export function FoilRoom({
     }
   };
 
-  const joinAsPlayer = (e: FormEvent) => {
+  const joinAsPlayer = async (e: FormEvent) => {
     e.preventDefault();
-    const player = onAddPlayer(nameDraft);
+    const player = await onAddPlayer(nameDraft);
     if (!player) {
       setJoinError("Name taken, room full, or game already started.");
       return;
@@ -114,6 +116,26 @@ export function FoilRoom({
     setFoilDraft("");
   };
 
+  if (!ready) {
+    return (
+      <Shell code={code} mode={mode}>
+        <p className="text-[15px] text-muted-foreground">Connecting to room…</p>
+      </Shell>
+    );
+  }
+
+  if (syncError && !state) {
+    return (
+      <Shell code={code} mode={mode}>
+        <p className="text-[15px] text-primary">{syncError}</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Confirm the <code className="text-foreground">rooms</code> table
+          exists, Realtime is on, and RLS allows anon read/write.
+        </p>
+      </Shell>
+    );
+  }
+
   if (!state) {
     return (
       <Shell code={code} mode={mode}>
@@ -124,8 +146,12 @@ export function FoilRoom({
           Waiting for the host screen
         </h1>
         <p className="mt-3 text-[15px] text-muted-foreground">
-          Open this room on the shared board first, then refresh here.
+          Open this room on the shared board first — this phone will connect
+          automatically.
         </p>
+        {syncError && (
+          <p className="mt-4 text-[13px] text-primary">{syncError}</p>
+        )}
       </Shell>
     );
   }
