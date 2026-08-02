@@ -13,8 +13,10 @@ import type { FoilState, Player } from "../engine/types";
 import type { TableMode } from "@/games/session";
 import {
   fetchFoilRoom,
+  sleep,
   subscribeFoilRoom,
   upsertFoilRoom,
+  type FoilRoomSnapshot,
 } from "../sync/rooms";
 
 function seatKey(code: string) {
@@ -37,9 +39,16 @@ export function writeStoredSeat(code: string, playerId: string) {
   }
 }
 
+function sameState(a: FoilState, b: FoilState): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * Foil room sync via Supabase — any device can join with the room code
- * and stay in sync through Realtime postgres_changes.
+ * and stay in sync through Realtime postgres_changes + a backup poll.
+ *
+ * Parallel actions (votes/foils) use fetch→mutate→upsert→verify retries so
+ * last-write-wins races re-merge instead of dropping another player's move.
  */
 export function useFoilGame(
   code: string,
@@ -52,11 +61,29 @@ export function useFoilGame(
   const [state, setState] = useState<FoilState | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const ignoreNextRemote = useRef(false);
   const stateRef = useRef<FoilState | null>(null);
+  const updatedAtRef = useRef<string>("");
+  const applyingRef = useRef(0);
   stateRef.current = state;
 
-  // Bootstrap: host creates room; phones wait for it
+  const acceptSnapshot = useCallback((snap: FoilRoomSnapshot) => {
+    // While we are mid-apply, skip older polls/echoes; the apply loop
+    // verifies with its own fetches.
+    if (applyingRef.current > 0 && snap.updatedAt < updatedAtRef.current) {
+      return;
+    }
+    if (
+      updatedAtRef.current &&
+      snap.updatedAt < updatedAtRef.current &&
+      stateRef.current
+    ) {
+      return;
+    }
+    updatedAtRef.current = snap.updatedAt;
+    setState(snap.state);
+  }, []);
+
+  // Bootstrap: host creates room only if it truly does not exist yet.
   useEffect(() => {
     let cancelled = false;
 
@@ -64,11 +91,17 @@ export function useFoilGame(
       setReady(false);
       setSyncError(null);
 
-      const existing = await fetchFoilRoom(roomCode);
+      let existing: FoilRoomSnapshot | null = null;
+      for (let i = 0; i < 4; i++) {
+        existing = await fetchFoilRoom(roomCode);
+        if (cancelled) return;
+        if (existing) break;
+        if (i < 3) await sleep(250 * (i + 1));
+      }
       if (cancelled) return;
 
       if (existing) {
-        setState(existing);
+        acceptSnapshot(existing);
         setReady(true);
         return;
       }
@@ -78,6 +111,13 @@ export function useFoilGame(
         const result = await upsertFoilRoom(lobby);
         if (cancelled) return;
         if (!result.ok) {
+          // Someone else may have created it between our checks
+          const raced = await fetchFoilRoom(roomCode);
+          if (raced) {
+            acceptSnapshot(raced);
+            setReady(true);
+            return;
+          }
           setSyncError(
             result.error ??
               "Could not create room in Supabase. Check the table + RLS."
@@ -85,13 +125,13 @@ export function useFoilGame(
           setReady(true);
           return;
         }
-        ignoreNextRemote.current = true;
+        updatedAtRef.current = result.updatedAt ?? new Date().toISOString();
         setState(lobby);
         setReady(true);
         return;
       }
 
-      // Player: keep polling until host opens the board
+      // Player: room not up yet — UI waits; poll/realtime will fill in.
       setReady(true);
     }
 
@@ -99,68 +139,126 @@ export function useFoilGame(
     return () => {
       cancelled = true;
     };
-  }, [roomCode, categoryId, targetRounds, mode, isDisplay]);
+  }, [roomCode, categoryId, targetRounds, mode, isDisplay, acceptSnapshot]);
 
-  // Realtime + light poll while waiting for host
+  // Realtime + backup poll (always — not only while waiting for host)
   useEffect(() => {
-    const unsub = subscribeFoilRoom(roomCode, (next) => {
-      if (ignoreNextRemote.current) {
-        ignoreNextRemote.current = false;
-        return;
-      }
-      setState(next);
-    });
+    let cancelled = false;
 
-    const poll = window.setInterval(() => {
-      void (async () => {
-        if (stateRef.current) return;
-        const row = await fetchFoilRoom(roomCode);
-        if (row) setState(row);
-      })();
-    }, 1500);
+    const pull = async () => {
+      const snap = await fetchFoilRoom(roomCode);
+      if (!cancelled && snap) acceptSnapshot(snap);
+    };
+
+    const unsub = subscribeFoilRoom(
+      roomCode,
+      (snap) => {
+        if (!cancelled) acceptSnapshot(snap);
+      },
+      (status) => {
+        if (status === "SUBSCRIBED") void pull();
+      }
+    );
+
+    void pull();
+    const poll = window.setInterval(() => void pull(), 2000);
 
     return () => {
+      cancelled = true;
       unsub();
       window.clearInterval(poll);
     };
-  }, [roomCode]);
+  }, [roomCode, acceptSnapshot]);
 
   const apply = useCallback(
     async (fn: (s: FoilState) => FoilState): Promise<FoilState | null> => {
-      const latest = (await fetchFoilRoom(roomCode)) ?? stateRef.current;
-      if (!latest) return null;
-      const next = fn(latest);
-      ignoreNextRemote.current = true;
-      setState(next);
-      const ok = await upsertFoilRoom(next);
-      if (!ok.ok) {
-        setSyncError(ok.error ?? "Failed to sync room. Try again.");
-        // Re-fetch truth
-        const again = await fetchFoilRoom(roomCode);
-        if (again) setState(again);
-        return null;
+      applyingRef.current += 1;
+      try {
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const snap = await fetchFoilRoom(roomCode);
+          const latest = snap?.state ?? stateRef.current;
+          if (!latest) return null;
+
+          const next = fn(latest);
+          if (sameState(next, latest)) {
+            if (snap) acceptSnapshot(snap);
+            return latest;
+          }
+
+          setState(next);
+          const ok = await upsertFoilRoom(next);
+          if (!ok.ok) {
+            setSyncError(ok.error ?? "Failed to sync room. Try again.");
+            await sleep(200 * (attempt + 1));
+            continue;
+          }
+
+          if (ok.updatedAt) updatedAtRef.current = ok.updatedAt;
+
+          // Verify — another device may have overwritten us.
+          const confirmed = await fetchFoilRoom(roomCode);
+          if (!confirmed) return next;
+
+          acceptSnapshot(confirmed);
+          const merged = fn(confirmed.state);
+          if (!sameState(merged, confirmed.state)) {
+            // Our change (or another concurrent one) still needs applying.
+            await sleep(40 * (attempt + 1));
+            continue;
+          }
+          setSyncError(null);
+          return confirmed.state;
+        }
+
+        setSyncError("Could not sync after several tries. Reload if needed.");
+        return stateRef.current;
+      } finally {
+        applyingRef.current -= 1;
       }
-      return next;
     },
-    [roomCode]
+    [roomCode, acceptSnapshot]
   );
 
   const onAddPlayer = useCallback(
     async (name: string): Promise<Player | null> => {
-      const latest = (await fetchFoilRoom(roomCode)) ?? stateRef.current;
-      if (!latest) return null;
-      const { state: next, player } = addPlayer(latest, name);
-      if (!player) return null;
-      ignoreNextRemote.current = true;
-      setState(next);
-      const ok = await upsertFoilRoom(next);
-      if (!ok.ok) {
-        setSyncError(ok.error ?? "Could not join room.");
+      applyingRef.current += 1;
+      try {
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const snap = await fetchFoilRoom(roomCode);
+          const latest = snap?.state ?? stateRef.current;
+          if (!latest) return null;
+
+          const { state: next, player } = addPlayer(latest, name);
+          if (!player) return null;
+
+          setState(next);
+          const ok = await upsertFoilRoom(next);
+          if (!ok.ok) {
+            setSyncError(ok.error ?? "Could not join room.");
+            await sleep(200 * (attempt + 1));
+            continue;
+          }
+          if (ok.updatedAt) updatedAtRef.current = ok.updatedAt;
+
+          const confirmed = await fetchFoilRoom(roomCode);
+          if (!confirmed) return player;
+
+          acceptSnapshot(confirmed);
+          if (confirmed.state.players.some((p) => p.id === player.id)) {
+            setSyncError(null);
+            return player;
+          }
+          // Name may have been taken in a race — stop if still can't add.
+          const retry = addPlayer(confirmed.state, name);
+          if (!retry.player) return null;
+          await sleep(40 * (attempt + 1));
+        }
         return null;
+      } finally {
+        applyingRef.current -= 1;
       }
-      return player;
     },
-    [roomCode]
+    [roomCode, acceptSnapshot]
   );
 
   const onRemovePlayer = useCallback(

@@ -217,18 +217,23 @@ export default function HowToPlayPage() {
 
         <RuleBlock id="foil" title="Foil">
           <p>
-            A party bluff game. Each round shows a prompt with one authentic
-            answer hidden in the deck. Everyone invents a{" "}
-            <strong className="font-medium text-foreground">foil</strong> — a
-            lie that could pass. Then the table votes for what’s real.
+            Create fake answers to real trivia. Win points for every friend who
+            thinks your answer is the right one. Win even more if you go on to
+            pick the real answer yourself.
           </p>
           <p>
-            Categories for phase one:{" "}
-            <strong className="font-medium text-foreground">Atlas</strong>,{" "}
-            <strong className="font-medium text-foreground">Ledger</strong>,{" "}
-            <strong className="font-medium text-foreground">Kitchen</strong>,{" "}
-            <strong className="font-medium text-foreground">Salon</strong>,{" "}
-            <strong className="font-medium text-foreground">Rumor</strong>.
+            Each round: invent a{" "}
+            <strong className="font-medium text-foreground">foil</strong>, then
+            vote for what’s authentic. Categories lean on imagination —{" "}
+            <strong className="font-medium text-foreground">Movie Plots</strong>,{" "}
+            <strong className="font-medium text-foreground">Random Facts</strong>,{" "}
+            <strong className="font-medium text-foreground">Caption This!</strong>,{" "}
+            <strong className="font-medium text-foreground">
+              The Truth Comes Out
+            </strong>
+            , and{" "}
+            <strong className="font-medium text-foreground">Almost Famous</strong>
+            .
           </p>
           <Steps
             items={[

@@ -70,7 +70,7 @@ const GAMES = [
     time: "15 – 30 min",
     difficulty: "Easy",
     description:
-      "One real answer. Everyone else forges a lie. Vote for the truth — or get fooled by a better story.",
+      "Invent fake answers to real trivia. Fool friends for points — and score more when you pick the truth.",
     twisted: false,
   },
   {

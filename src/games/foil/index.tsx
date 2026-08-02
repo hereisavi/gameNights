@@ -12,11 +12,11 @@ import {
 
 function parseCategory(raw: string | null): CategoryId | null {
   if (
-    raw === "atlas" ||
-    raw === "ledger" ||
-    raw === "kitchen" ||
-    raw === "salon" ||
-    raw === "rumor"
+    raw === "plots" ||
+    raw === "facts" ||
+    raw === "caption" ||
+    raw === "truth" ||
+    raw === "rejects"
   ) {
     return raw;
   }
@@ -98,7 +98,7 @@ export default function FoilPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [category, setCategory] = useState<CategoryId>("atlas");
+  const [category, setCategory] = useState<CategoryId>("plots");
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
   const [mode, setMode] = useState<TableMode>("hosted");
   const [joinCode, setJoinCode] = useState("");
@@ -171,8 +171,8 @@ export default function FoilPage() {
           Foil
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">
-          A prompt. One real answer. Everyone else invents a lie. Vote for
-          what’s authentic — or get fooled by a better story.
+          Invent fake answers to real trivia. Score when friends fall for your
+          lie — and score more when you spot the truth yourself.
         </p>
 
         <section className="mt-12">
