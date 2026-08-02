@@ -162,8 +162,8 @@ export function CodenamesRoom({
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         {isDisplay && isLocal && !isCoop && state.phase === "play" && (
           <p className="mb-6 text-[13px] text-muted-foreground">
-            Clues are spoken at the table. Tap any word on this screen to reveal
-            its colour — no typing needed.
+            Clues are spoken at the table. Tap any word on this host screen to
+            reveal its colour — phones hold private keys only.
           </p>
         )}
 

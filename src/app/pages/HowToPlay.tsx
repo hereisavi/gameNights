@@ -2,11 +2,13 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 const SECTIONS = [
+  { id: "gathering", label: "Gathering" },
   { id: "codenames", label: "Codenames" },
   { id: "codenames-classic", label: "Classic" },
   { id: "codenames-duet", label: "Duet" },
   { id: "codenames-sounding", label: "Sounding" },
   { id: "codenames-story", label: "Story" },
+  { id: "foil", label: "Foil" },
 ];
 
 function RuleBlock({
@@ -91,6 +93,26 @@ export default function HowToPlayPage() {
           ))}
         </nav>
 
+        <RuleBlock id="gathering" title="How tables gather">
+          <p>
+            Every GAMEDEN game asks how you’re gathering before you open a room
+            — the same choice, every time.
+          </p>
+          <p>
+            <strong className="font-medium text-foreground">Shared board</strong>{" "}
+            — one host screen holds the common view (the board, the prompt, the
+            score). Phones are private controllers for keys, foils, and quiet
+            actions. Designed to feel like playing around one table.
+          </p>
+          <p>
+            <strong className="font-medium text-foreground">
+              Connected rooms
+            </strong>{" "}
+            — everyone joins from their own place. Turns and clues live on each
+            device; no shared screen required.
+          </p>
+        </RuleBlock>
+
         <RuleBlock id="codenames" title="Codenames">
           <p>
             A word game of coded clues. One side knows which words matter; the
@@ -119,10 +141,10 @@ export default function HowToPlayPage() {
             ]}
           />
           <p className="pt-2">
-            <strong className="font-medium text-foreground">Same floor:</strong>{" "}
-            clues can stay verbal; tap freely to reveal.{" "}
-            <strong className="font-medium text-foreground">Apart:</strong> use
-            the on-screen clue bar and turns.
+            <strong className="font-medium text-foreground">Shared board:</strong>{" "}
+            clues can stay verbal; tap on the host screen to reveal.{" "}
+            <strong className="font-medium text-foreground">Connected rooms:</strong>{" "}
+            use the on-screen clue bar and turns.
           </p>
         </RuleBlock>
 
@@ -137,9 +159,9 @@ export default function HowToPlayPage() {
           </p>
           <Steps
             items={[
-              "Open the room display on a shared screen. Each player opens Player A or Player B on a phone — never show your key.",
-              "Same floor: look at your key, say a clue aloud, partner taps on the board. First tap starts the turn (one timer). No typing on the shared screen.",
-              "Apart: type the clue on the display instead.",
+              "Choose Shared board (host screen + private phone keys) or Connected rooms.",
+              "Shared board: look at your key, say a clue aloud, partner taps on the host screen. First tap starts the turn (one timer).",
+              "Connected rooms: type the clue on the host/display instead.",
               "Hits keep going — including agents from earlier clues. A bystander ends the turn. An assassin loses the mission.",
               "Contact all fifteen agents before timers run out. Seats alternate after each clue window.",
             ]}
@@ -163,7 +185,7 @@ export default function HowToPlayPage() {
             items={[
               "Room display for the board. Player A and Player B on phones.",
               "When it is your turn, your phone (or Show sounding on the display) highlights a survey.",
-              "Same floor: say the clue aloud — first tap starts the turn. Apart: type the clue on the display.",
+              "Shared board: say the clue aloud — first tap starts the turn. Connected rooms: type the clue on the display.",
               "Agents stay in the constellation. A bystander ends the window. Assassin loses. Each clue spends one timer.",
               "Triangulation: clean exact hits unlock a four-agent survey next turn.",
               "False bearing: once per game, one survey tile is actually a bystander.",
@@ -193,12 +215,45 @@ export default function HowToPlayPage() {
           </p>
         </RuleBlock>
 
-        <div className="mt-16 border-t border-border pt-8">
+        <RuleBlock id="foil" title="Foil">
+          <p>
+            A party bluff game. Each round shows a prompt with one authentic
+            answer hidden in the deck. Everyone invents a{" "}
+            <strong className="font-medium text-foreground">foil</strong> — a
+            lie that could pass. Then the table votes for what’s real.
+          </p>
+          <p>
+            Categories for phase one:{" "}
+            <strong className="font-medium text-foreground">Atlas</strong>,{" "}
+            <strong className="font-medium text-foreground">Ledger</strong>,{" "}
+            <strong className="font-medium text-foreground">Kitchen</strong>,{" "}
+            <strong className="font-medium text-foreground">Salon</strong>,{" "}
+            <strong className="font-medium text-foreground">Rumor</strong>.
+          </p>
+          <Steps
+            items={[
+              "Host: open a Shared board room. The screen shows the room code.",
+              "Everyone else: Join on their phone with that code and enter their own name.",
+              "Host deals when at least three players have joined. Prompt appears on the board.",
+              "Write foils on phones — board shows who has submitted vs still writing.",
+              "Answers appear anonymously on the board. Vote on phones; board tracks who has voted.",
+              "Reveal: real answer, vote tallies, round winner, and leaderboard. Host advances rounds.",
+            ]}
+          />
+        </RuleBlock>
+
+        <div className="mt-16 flex flex-wrap gap-6 border-t border-border pt-8">
           <Link
             to="/codenames"
             className="text-[13px] font-medium text-primary underline-offset-2 hover:underline"
           >
-            ← Back to Codenames
+            ← Codenames
+          </Link>
+          <Link
+            to="/foil"
+            className="text-[13px] font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Foil →
           </Link>
         </div>
       </main>

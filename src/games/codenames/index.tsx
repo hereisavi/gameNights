@@ -7,6 +7,13 @@ import {
   normalizeRoomCode,
 } from "./engine/generateBoard";
 import type { Role, SessionMode, VariationId } from "./engine/types";
+import {
+  parseTableMode,
+  TABLE_MODE_OPTIONS,
+  tableModeParam,
+  toEngineMode,
+  type TableMode,
+} from "@/games/session";
 
 const VARIATIONS: Array<{
   id: VariationId;
@@ -62,8 +69,9 @@ function parseRole(raw: string | null): Role | null {
 }
 
 function parseMode(raw: string | null): SessionMode | null {
-  if (raw === "local" || raw === "remote") return raw;
-  return null;
+  const table = parseTableMode(raw);
+  if (!table) return null;
+  return toEngineMode(table);
 }
 
 function parseVariation(raw: string | null): VariationId {
@@ -162,7 +170,7 @@ export default function CodenamesPage() {
   const navigate = useNavigate();
   const [joinCode, setJoinCode] = useState("");
   const [variation, setVariation] = useState<VariationId>("classic");
-  const [mode, setMode] = useState<SessionMode>("local");
+  const [mode, setMode] = useState<TableMode>("hosted");
 
   const code = codeParam ? normalizeRoomCode(codeParam) : null;
   const urlMode = parseMode(searchParams.get("mode"));
@@ -217,27 +225,24 @@ export default function CodenamesPage() {
           </p>
           <h1 className="font-display text-4xl text-foreground">Join this room</h1>
           <p className="mt-3 text-[15px] text-muted-foreground">
-            How is this table playing?
+            How are you gathering?
           </p>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <OptionCard
-              selected={mode === "local"}
-              title="Same floor"
-              blurb="Shared screen in one room."
-              onClick={() => setMode("local")}
-            />
-            <OptionCard
-              selected={mode === "remote"}
-              title="Different places"
-              blurb="Structured clues across locations."
-              onClick={() => setMode("remote")}
-            />
+          <div className="mt-8 flex flex-col gap-3">
+            {TABLE_MODE_OPTIONS.map((opt) => (
+              <OptionCard
+                key={opt.id}
+                selected={mode === opt.id}
+                title={opt.title}
+                blurb={opt.blurb}
+                onClick={() => setMode(opt.id)}
+              />
+            ))}
           </div>
           <button
             type="button"
             onClick={() =>
               setSearchParams({
-                mode,
+                mode: tableModeParam(mode),
                 round: String(round || 1),
                 variant: variation,
               })
@@ -257,7 +262,7 @@ export default function CodenamesPage() {
     const next = generateRoomCode();
     const chapter = variation === "story" ? "&chapter=1" : "";
     navigate(
-      `/codenames/${next}?mode=${mode}&role=display&round=1&variant=${variation}${chapter}`
+      `/codenames/${next}?mode=${tableModeParam(mode)}&role=display&round=1&variant=${variation}${chapter}`
     );
   };
 
@@ -267,7 +272,7 @@ export default function CodenamesPage() {
     if (normalized.length < 3) return;
     const chapter = variation === "story" ? "&chapter=1" : "";
     navigate(
-      `/codenames/${normalized}?mode=${mode}&round=1&variant=${variation}${chapter}`
+      `/codenames/${normalized}?mode=${tableModeParam(mode)}&round=1&variant=${variation}${chapter}`
     );
   };
 
@@ -322,25 +327,22 @@ export default function CodenamesPage() {
               Step 2
             </p>
             <h2 className="font-display text-2xl text-foreground md:text-[1.75rem]">
-              Where is everyone?
+              How are you gathering?
             </h2>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              Choose how the table is gathering tonight.
+              A shared board with private phones — or each person on their own device.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <OptionCard
-              selected={mode === "local"}
-              title="Same floor"
-              blurb="One shared screen. Clues stay verbal — tap to reveal."
-              onClick={() => setMode("local")}
-            />
-            <OptionCard
-              selected={mode === "remote"}
-              title="Different places"
-              blurb="Typed clues and turns across locations."
-              onClick={() => setMode("remote")}
-            />
+          <div className="flex flex-col gap-3">
+            {TABLE_MODE_OPTIONS.map((opt) => (
+              <OptionCard
+                key={opt.id}
+                selected={mode === opt.id}
+                title={opt.title}
+                blurb={opt.blurb}
+                onClick={() => setMode(opt.id)}
+              />
+            ))}
           </div>
         </section>
 

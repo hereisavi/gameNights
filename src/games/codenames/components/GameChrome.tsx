@@ -128,7 +128,7 @@ export function GameChrome({
               Codenames
             </span>
             <span className="border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              {isLocal ? "Same floor" : "Apart"}
+              {isLocal ? "Shared board" : "Connected rooms"}
             </span>
             <span className="border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
               {variationLabel(state.variation)}

@@ -144,7 +144,7 @@ export function beginSpokenClue(state: GameState): GameState | null {
 
 export function giveClue(state: GameState, clue: Clue): GameState {
   if (state.phase === "ended") return state;
-  // Same floor: clues are spoken — never typed on the shared board
+  // Shared board: clues are spoken — never typed on the host screen
   if (state.mode === "local") return state;
 
   if (state.mode === "remote" && !isCoop(state) && state.phase !== "clue") {

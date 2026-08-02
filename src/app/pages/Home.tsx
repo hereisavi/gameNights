@@ -62,6 +62,17 @@ const GAMES = [
     twisted: false,
   },
   {
+    id: 10,
+    name: "Foil",
+    category: "party",
+    players: "3 – 8",
+    time: "15 – 30 min",
+    difficulty: "Easy",
+    description:
+      "One real answer. Everyone else forges a lie. Vote for the truth — or get fooled by a better story.",
+    twisted: false,
+  },
+  {
     id: 5,
     name: "Catan: Speed Round",
     category: "twisted",
@@ -170,6 +181,13 @@ const TONIGHTS_PICKS = [
     badge: "Fan favourite",
     href: "/codenames",
   },
+  {
+    id: 10,
+    name: "Foil",
+    tagline: "Forge the lie. Find the truth.",
+    badge: "New",
+    href: "/foil",
+  },
 ];
 
 const NAV_LINKS = [
@@ -185,7 +203,9 @@ const HERO_IMAGE =
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 function gameHref(game: (typeof GAMES)[0]) {
-  return game.id === 4 ? "/codenames" : `#game-${game.id}`;
+  if (game.id === 4) return "/codenames";
+  if (game.id === 10) return "/foil";
+  return `#game-${game.id}`;
 }
 
 // ─── COMPONENTS ──────────────────────────────────────────────────────────────

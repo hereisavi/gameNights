@@ -22,9 +22,9 @@ export function RolePicker({ code, variation, onChoose }: RolePickerProps) {
       <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
         {coop
           ? sounding
-            ? "One screen holds the shared board. Each player opens their private seat — surveys appear only on the active surveyor’s phone."
-            : "One screen holds the shared board. Each player opens their private key on a phone — never show it to your partner."
-          : "One screen holds the shared board. Spymasters open the key on their own phones — keep it away from the table."}
+            ? "The host screen holds the shared board. Open your seat on a phone — surveys stay private to the active surveyor."
+            : "The host screen holds the shared board. Open your private key on a phone — never show it across the table."
+          : "The host screen holds the shared board. Spymasters open the colour key on their phones — keep it off the table."}
       </p>
 
       <div className="mt-10 flex flex-col gap-3">
@@ -34,10 +34,10 @@ export function RolePicker({ code, variation, onChoose }: RolePickerProps) {
           className="border border-border bg-card px-5 py-5 text-left transition-colors hover:border-primary"
         >
           <span className="block font-display text-2xl text-foreground">
-            Room display
+            Host screen
           </span>
           <span className="mt-1 block text-sm text-muted-foreground">
-            Shared board for everyone. Tap a word to reveal it.
+            Shared board for the table — common view for everyone.
           </span>
         </button>
 
@@ -53,8 +53,8 @@ export function RolePicker({ code, variation, onChoose }: RolePickerProps) {
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">
                 {sounding
-                  ? "Private seat — see surveys when it is your turn to clue."
-                  : "Private key — green agents your partner must find. Phones only."}
+                  ? "Phone controller — surveys when it’s your turn to clue."
+                  : "Phone controller — private key for agents your partner must find."}
               </span>
             </button>
             <button
@@ -67,8 +67,8 @@ export function RolePicker({ code, variation, onChoose }: RolePickerProps) {
               </span>
               <span className="mt-1 block text-sm text-muted-foreground">
                 {sounding
-                  ? "Private seat — see surveys when it is your turn to clue."
-                  : "Private key — a different map from Player A. Phones only."}
+                  ? "Phone controller — surveys when it’s your turn to clue."
+                  : "Phone controller — a different private key from Player A."}
               </span>
             </button>
           </>
@@ -82,7 +82,7 @@ export function RolePicker({ code, variation, onChoose }: RolePickerProps) {
               Spymaster
             </span>
             <span className="mt-1 block text-sm text-muted-foreground">
-              Full colour key for both teams. Phones only.
+              Phone controller — full colour key. Keep it private.
             </span>
           </button>
         )}
