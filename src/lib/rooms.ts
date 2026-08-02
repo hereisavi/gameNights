@@ -108,21 +108,47 @@ export async function upsertRoom<T extends { code: string }>(
 
   const updatedAt = new Date().toISOString();
   const code = normalizeRoomCode(state.code);
-  const { error } = await supabase.from("rooms").upsert(
-    {
-      code,
-      game,
-      state: { ...state, code },
-      updated_at: updatedAt,
-    },
-    { onConflict: "code,game" }
-  );
+  const row = {
+    code,
+    game,
+    state: { ...state, code },
+    updated_at: updatedAt,
+  };
 
-  if (error) {
-    console.error(`[rooms:${game}] upsert`, error);
-    return { ok: false, error: error.message };
+  // Avoid PostgREST ON CONFLICT — it requires a matching unique index and
+  // fails loudly when the DB schema lags the app. Update-then-insert works
+  // with PK (code, game) or legacy PK (code).
+  const { data: updated, error: updateError } = await supabase
+    .from("rooms")
+    .update(row)
+    .eq("code", code)
+    .eq("game", game)
+    .select("code");
+
+  if (updateError) {
+    console.error(`[rooms:${game}] update`, updateError);
+    return { ok: false, error: updateError.message };
   }
-  return { ok: true, updatedAt };
+  if (updated && updated.length > 0) return { ok: true, updatedAt };
+
+  const { error: insertError } = await supabase.from("rooms").insert(row);
+  if (!insertError) return { ok: true, updatedAt };
+
+  // Race: another client inserted first — retry update once.
+  if (/duplicate|unique/i.test(insertError.message)) {
+    const { data: retried, error: retryError } = await supabase
+      .from("rooms")
+      .update(row)
+      .eq("code", code)
+      .eq("game", game)
+      .select("code");
+    if (!retryError && retried && retried.length > 0) {
+      return { ok: true, updatedAt };
+    }
+  }
+
+  console.error(`[rooms:${game}] insert`, insertError);
+  return { ok: false, error: insertError.message };
 }
 
 /**
