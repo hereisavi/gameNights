@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
 import { Menu, X, ArrowRight } from "lucide-react";
+import { withBase } from "@/lib/basePath";
 
 // ─── DATA ───────────────────────────────────────────────────────────────────
 
@@ -203,8 +204,8 @@ const HERO_IMAGE =
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 function gameHref(game: (typeof GAMES)[0]) {
-  if (game.id === 4) return "/codenames";
-  if (game.id === 10) return "/foil";
+  if (game.id === 4) return withBase("/codenames");
+  if (game.id === 10) return withBase("/foil");
   return `#game-${game.id}`;
 }
 
@@ -324,7 +325,7 @@ export default function Home() {
             {NAV_LINKS.map((link) => (
               <a
                 key={link.label}
-                href={link.href}
+                href={withBase(link.href)}
                 className="text-[13px] font-medium tracking-wide transition-opacity hover:opacity-70"
                 style={{ color: scrolled ? "#6B6B66" : "rgba(250,250,248,0.78)" }}
               >
@@ -359,7 +360,7 @@ export default function Home() {
             {NAV_LINKS.map((link) => (
               <a
                 key={link.label}
-                href={link.href}
+                href={withBase(link.href)}
                 className="block py-3 text-sm text-muted-foreground"
                 onClick={() => setMenuOpen(false)}
               >
@@ -584,7 +585,7 @@ export default function Home() {
             {TONIGHTS_PICKS.map((pick, i) => (
               <motion.a
                 key={pick.name}
-                href={pick.href}
+                href={withBase(pick.href)}
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}

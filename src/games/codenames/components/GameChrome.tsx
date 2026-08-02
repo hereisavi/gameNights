@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+import { withBase } from "@/lib/basePath";
 import {
   howToPlayHash,
   seatLabel,
@@ -52,7 +53,7 @@ export function GameChrome({
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const chapterQ =
     state.variation === "story" ? `&chapter=${state.storyChapter}` : "";
-  const base = `${origin}/codenames/${state.code}?mode=${state.mode}&round=${state.round}&variant=${state.variation}${chapterQ}`;
+  const base = `${origin}${withBase(`/codenames/${state.code}`)}?mode=${state.mode}&round=${state.round}&variant=${state.variation}${chapterQ}`;
   const roomUrl = `${base}&role=display`;
   const keyAUrl = `${base}&role=player-a`;
   const keyBUrl = `${base}&role=player-b`;

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, Copy } from "lucide-react";
+import { withBase } from "@/lib/basePath";
 import { CATEGORIES } from "./data/categories";
 import {
   foilsReadyCount,
@@ -71,7 +72,7 @@ export function FoilRoom({
     ? CATEGORIES.find((c) => c.id === state.categoryId)
     : null;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const joinUrl = `${origin}/foil/${code}?role=player`;
+  const joinUrl = `${origin}${withBase(`/foil/${code}`)}?role=player`;
 
   const copyJoin = async () => {
     try {
