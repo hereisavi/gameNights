@@ -5,8 +5,10 @@ import CodenamesPage from "@/games/codenames";
 import FoilPage from "@/games/foil";
 
 export default function App() {
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename === "/" ? undefined : basename}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/how-to-play" element={<HowToPlayPage />} />
