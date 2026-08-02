@@ -22,9 +22,24 @@ const VARIATIONS: Array<{
   },
   {
     id: "duet",
-    title: "Two player",
-    blurb: "Cooperative play for a pair. Coming soon.",
-    available: false,
+    title: "Duet",
+    blurb:
+      "Official two-player coop. Each of you holds a private key — clue the agents only you can see.",
+    available: true,
+  },
+  {
+    id: "sounding",
+    title: "Sounding",
+    blurb:
+      "Fog of war. Each turn you glimpse a few agents, clue from that reading, and grow a shared constellation.",
+    available: true,
+  },
+  {
+    id: "story",
+    title: "Story",
+    blurb:
+      "The Mirror & the River — an eight-chapter mystery on official Duet keys.",
+    available: true,
   },
   {
     id: "pictures",
@@ -35,7 +50,14 @@ const VARIATIONS: Array<{
 ];
 
 function parseRole(raw: string | null): Role | null {
-  if (raw === "display" || raw === "spymaster") return raw;
+  if (
+    raw === "display" ||
+    raw === "spymaster" ||
+    raw === "player-a" ||
+    raw === "player-b"
+  ) {
+    return raw;
+  }
   return null;
 }
 
@@ -45,8 +67,22 @@ function parseMode(raw: string | null): SessionMode | null {
 }
 
 function parseVariation(raw: string | null): VariationId {
-  if (raw === "duet" || raw === "pictures" || raw === "classic") return raw;
+  if (
+    raw === "duet" ||
+    raw === "sounding" ||
+    raw === "pictures" ||
+    raw === "classic" ||
+    raw === "story"
+  ) {
+    return raw;
+  }
   return "classic";
+}
+
+function parseChapter(raw: string | null): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.floor(n);
 }
 
 function parseRound(raw: string | null): number {
@@ -102,9 +138,17 @@ function LobbyShell({ children }: { children: ReactNode }) {
           <Link to="/" className="font-display text-xl text-foreground md:text-2xl">
             GAMEDEN
           </Link>
-          <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Codenames
-          </span>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/how-to-play#codenames"
+              className="text-[12px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              How to play?
+            </Link>
+            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Codenames
+            </span>
+          </div>
         </div>
       </header>
       {children}
@@ -125,6 +169,7 @@ export default function CodenamesPage() {
   const role = parseRole(searchParams.get("role"));
   const round = parseRound(searchParams.get("round"));
   const urlVariation = parseVariation(searchParams.get("variant"));
+  const urlChapter = parseChapter(searchParams.get("chapter"));
 
   // In-room with role + mode → play
   if (code && urlMode && role) {
@@ -135,6 +180,7 @@ export default function CodenamesPage() {
         mode={urlMode}
         round={round}
         variation={urlVariation}
+        storyChapter={urlVariation === "story" ? urlChapter : 0}
       />
     );
   }
@@ -145,13 +191,16 @@ export default function CodenamesPage() {
       <LobbyShell>
         <RolePicker
           code={code}
+          variation={urlVariation}
           onChoose={(r) => {
-            setSearchParams({
+            const next: Record<string, string> = {
               mode: urlMode,
               role: r,
               round: String(round),
               variant: urlVariation,
-            });
+            };
+            if (urlVariation === "story") next.chapter = String(urlChapter);
+            setSearchParams(next);
           }}
         />
       </LobbyShell>
@@ -206,8 +255,9 @@ export default function CodenamesPage() {
   const createRoom = () => {
     if (!VARIATIONS.find((v) => v.id === variation)?.available) return;
     const next = generateRoomCode();
+    const chapter = variation === "story" ? "&chapter=1" : "";
     navigate(
-      `/codenames/${next}?mode=${mode}&role=display&round=1&variant=${variation}`
+      `/codenames/${next}?mode=${mode}&role=display&round=1&variant=${variation}${chapter}`
     );
   };
 
@@ -215,8 +265,9 @@ export default function CodenamesPage() {
     e.preventDefault();
     const normalized = normalizeRoomCode(joinCode);
     if (normalized.length < 3) return;
+    const chapter = variation === "story" ? "&chapter=1" : "";
     navigate(
-      `/codenames/${normalized}?mode=${mode}&round=1&variant=${variation}`
+      `/codenames/${normalized}?mode=${mode}&round=1&variant=${variation}${chapter}`
     );
   };
 
@@ -281,13 +332,13 @@ export default function CodenamesPage() {
             <OptionCard
               selected={mode === "local"}
               title="Same floor"
-              blurb="One shared screen. Tap to reveal. Clues stay verbal."
+              blurb="One shared screen. Clues stay verbal — tap to reveal."
               onClick={() => setMode("local")}
             />
             <OptionCard
               selected={mode === "remote"}
               title="Different places"
-              blurb="Structured clues and turns across locations."
+              blurb="Typed clues and turns across locations."
               onClick={() => setMode("remote")}
             />
           </div>

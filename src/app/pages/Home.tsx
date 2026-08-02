@@ -176,6 +176,7 @@ const NAV_LINKS = [
   { label: "Games", href: "#games" },
   { label: "Variations", href: "#variations" },
   { label: "Tonight's picks", href: "#picks" },
+  { label: "How to play", href: "/how-to-play" },
 ];
 
 const HERO_IMAGE =
